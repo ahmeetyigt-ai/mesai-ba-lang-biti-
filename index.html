@@ -1,0 +1,256 @@
+!DOCTYPE html
+html lang=tr
+head
+meta charset=UTF-8 
+meta name=viewport content=width=device-width, initial-scale=1 
+titleEGM Mesai Takip Paneli - PROtitle
+style
+  body {
+    background #0f172a;
+    color #eee;
+    font-family Segoe UI, Tahoma, Geneva, Verdana, sans-serif;
+    padding 40px 20px;
+    text-align center;
+  }
+  h1 {
+    margin-bottom 30px;
+    font-weight 700;
+    color #f44336;
+  }
+  input, button {
+    font-size 16px;
+    padding 12px 18px;
+    margin 10px 5px;
+    border none;
+    border-radius 8px;
+  }
+  input {
+    width 250px;
+  }
+  button {
+    cursor pointer;
+    font-weight 600;
+    transition background-color 0.3s;
+  }
+  button.start {
+    background-color #16a34a;
+    color white;
+  }
+  button.starthover {
+    background-color #138636;
+  }
+  button.stop {
+    background-color #dc2626;
+    color white;
+  }
+  button.stophover {
+    background-color #b91c1c;
+  }
+  button.reset {
+    background-color #374151;
+    color white;
+  }
+  button.resethover {
+    background-color #1f2937;
+  }
+  #timer {
+    font-size 60px;
+    margin 25px 0;
+    font-weight 700;
+    font-family monospace;
+  }
+  #history {
+    margin-top 40px;
+    text-align left;
+    max-width 400px;
+    margin-left auto;
+    margin-right auto;
+  }
+  #history h2 {
+    color #f44336;
+    margin-bottom 15px;
+  }
+  #history ul {
+    list-style-type none;
+    padding-left 0;
+  }
+  #history ul li {
+    background #1e293b;
+    margin-bottom 8px;
+    padding 12px 15px;
+    border-radius 6px;
+    font-size 14px;
+  }
+  #status {
+    margin-top 15px;
+    font-style italic;
+    color #a1a1aa;
+  }
+style
+head
+body
+
+h1EGM Mesai Takip Paneli - PROh1
+
+input type=text id=personel placeholder=Personel Adı Girin autocomplete=off 
+
+div id=timer000000div
+
+button class=start onclick=startMesai()Mesai Başlatbutton
+button class=stop onclick=stopMesai()Mesai Bitirbutton
+button class=reset onclick=resetMesai()Mesai Sıfırlabutton
+
+div id=statusdiv
+
+div id=history
+  h2Bugünün Mesai Geçmişih2
+  ul id=historyListul
+div
+
+script
+  let startTime = null;
+  let elapsed = 0;
+  let interval = null;
+
+  const STORAGE_KEY = egmMesaiData;
+
+  const personelInput = document.getElementById(personel);
+  const timerDisplay = document.getElementById(timer);
+  const statusDisplay = document.getElementById(status);
+  const historyList = document.getElementById(historyList);
+
+  function loadData() {
+    const dataRaw = localStorage.getItem(STORAGE_KEY);
+    if (!dataRaw) return null;
+    try {
+      return JSON.parse(dataRaw);
+    } catch {
+      return null;
+    }
+  }
+
+  function saveData(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function formatTime(ms) {
+    const totalSeconds = Math.floor(ms  1000);
+    const h = Math.floor(totalSeconds  3600);
+    const m = Math.floor((totalSeconds % 3600)  60);
+    const s = totalSeconds % 60;
+    return `${h.toString().padStart(2,0)}${m.toString().padStart(2,0)}${s.toString().padStart(2,0)}`;
+  }
+
+  function updateTimer() {
+    if (!startTime) return;
+    elapsed = Date.now() - startTime;
+    timerDisplay.textContent = formatTime(elapsed);
+  }
+
+  function startMesai() {
+    if (!personelInput.value.trim()) {
+      alert(Lütfen personel adını girin!);
+      return;
+    }
+    if (interval) return;
+
+    const data = loadData()  { personel , sessions [] };
+
+    if (data.personel && data.personel !== personelInput.value.trim()) {
+      if (!confirm(Farklı personel ile işlem yapıyorsunuz. Devam edilsin mi)) return;
+    }
+
+    data.personel = personelInput.value.trim();
+
+    startTime = Date.now();
+    interval = setInterval(updateTimer, 1000);
+
+    statusDisplay.textContent = Mesai başladı.;
+
+    saveData(data);
+  }
+
+  function stopMesai() {
+    if (!interval) return;
+
+    clearInterval(interval);
+    interval = null;
+
+    const data = loadData()  { personel , sessions [] };
+    const sessionDuration = Date.now() - startTime;
+
+    data.sessions.push({
+      start startTime,
+      end Date.now(),
+      duration sessionDuration
+    });
+
+    saveData(data);
+
+    timerDisplay.textContent = formatTime(sessionDuration);
+    startTime = null;
+    elapsed = 0;
+    statusDisplay.textContent = Mesai bitti.;
+
+    personelInput.value = data.personel;
+
+    renderHistory();
+  }
+
+  function resetMesai() {
+    if (confirm(Mesai ve geçmişi sıfırlansın mı)) {
+      localStorage.removeItem(STORAGE_KEY);
+      startTime = null;
+      elapsed = 0;
+      timerDisplay.textContent = 000000;
+      statusDisplay.textContent = ;
+      personelInput.value = ;
+      historyList.innerHTML = ;
+      if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+    }
+  }
+
+  function renderHistory() {
+    const data = loadData();
+    if (!data  !data.sessions.length) {
+      historyList.innerHTML = liHenüz mesai kaydı yok.li;
+      return;
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+
+    const todaySessions = data.sessions.filter(s = {
+      return new Date(s.start).toISOString().slice(0, 10) === today;
+    });
+
+    if (!todaySessions.length) {
+      historyList.innerHTML = liBugün mesai kaydı yok.li;
+      return;
+    }
+
+    historyList.innerHTML = todaySessions
+      .map(s = {
+        const start = new Date(s.start).toLocaleTimeString();
+        const end = new Date(s.end).toLocaleTimeString();
+        const dur = formatTime(s.duration);
+        return `listrong${start} - ${end}strong (${dur})li`;
+      })
+      .join();
+  }
+
+  window.onload = () = {
+    const data = loadData();
+    if (data) {
+      personelInput.value = data.personel  ;
+      if (data.sessions && data.sessions.length) {
+        renderHistory();
+      }
+    }
+  };
+script
+
+body
+html
